@@ -1,8 +1,6 @@
-import './Button.css'
-
 const Button = () => {
     return (
-        <button className="button">Click Me</button>
+        <button className="bg-blue-500 text-white rounded-md p-2">Click Me</button>
     )
 }
 
