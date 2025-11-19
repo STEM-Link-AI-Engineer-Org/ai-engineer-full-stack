@@ -1,51 +1,102 @@
-import { useEffect, useState } from "react"
-import MessageInput from "./components/MessageInput"
+import { useState } from 'react';
+import { useChat } from '@ai-sdk/react';
+import { DefaultChatTransport } from 'ai';
+import {
+  Conversation,
+  ConversationContent,
+  ConversationScrollButton,
+} from '@/components/ai-elements/conversation';
+import {
+  Message,
+  MessageContent,
+  MessageResponse,
+} from '@/components/ai-elements/message';
+import {
+  PromptInput,
+  PromptInputBody,
+  PromptInputSubmit,
+  PromptInputTextarea,
+  PromptInputFooter,
+} from '@/components/ai-elements/prompt-input';
+import { Loader } from '@/components/ai-elements/loader';
 
 function App() {
+  const [input, setInput] = useState('');
 
-  const [messages, setMessages] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isError, setIsError] = useState(false);
-  const [error, setError] = useState(null);
+  const { messages, sendMessage, status } = useChat({
+    transport: new DefaultChatTransport({
+      api: 'http://localhost:8000/api/chat',
+    }),
+  });
 
-  useEffect(() => {
-    const fetchMessages = async () => {
-      const response = await fetch("http://localhost:8000/api/chat");
-      const data = await response.json();
-      setMessages(data.messages);
+  const handleSubmit = (message) => {
+    if (!message.text || !message.text.trim()) {
+      return;
     }
-    fetchMessages();
-  },[messages])
 
-  const handleAddMessage = (message) => {
-    setMessages([...messages, message]);
-  }
+    sendMessage({
+      text: message.text.trim()
+    });
 
-  const handleSetMessages = (messages) => {
-    setMessages(messages);
-  }
+    setInput('');
+  };
 
   return (
-    <div className="h-screen">
-      <div className="py-40 px-20">
-        <h1 className="text-6xl font-bold">Hello, Manupa</h1>
-        <div className="flex flex-col gap-y-4 h-96 overflow-y-scroll">
-          {messages.map((message, index) => (
-            <div key={index} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-              <div className={`flex flex-col max-w-[70%] rounded-lg p-3 ${
-                message.role === 'user'
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted'
-              }`}>
-                <p className="text-sm">{message.content}</p>
+    <div className="max-w-4xl mx-auto p-6 relative size-full h-screen">
+      <div className="flex flex-col h-full">
+        {/* Conversation Area */}
+        <Conversation className="h-full">
+          <ConversationContent>
+            {messages.map((message) => (
+              <div key={message.id}>
+                {/* Message Parts - Text Only */}
+                {message.parts.map((part, i) => {
+                  if (part.type === 'text') {
+                    return (
+                      <Message key={`${message.id}-${i}`} from={message.role}>
+                        <MessageContent>
+                          <MessageResponse>
+                            {part.text}
+                          </MessageResponse>
+                        </MessageContent>
+                      </Message>
+                    );
+                  }
+                  return null;
+                })}
               </div>
-            </div>
-          ))}
-        </div>
-        <MessageInput messages={messages} handleSetMessages={handleSetMessages} handleAddMessage={handleAddMessage}/>
+            ))}
+
+            {/* Loading State */}
+            {status === 'submitted' && <Loader />}
+          </ConversationContent>
+
+          {/* Scroll to Bottom Button */}
+          <ConversationScrollButton />
+        </Conversation>
+
+        {/* Input Area */}
+        <PromptInput onSubmit={handleSubmit} className="mt-4">
+          {/* Textarea */}
+          <PromptInputBody>
+            <PromptInputTextarea
+              onChange={(e) => setInput(e.target.value)}
+              value={input}
+              placeholder="What is on your mind?"
+            />
+          </PromptInputBody>
+
+          {/* Footer with Submit Button */}
+          <PromptInputFooter>
+            <PromptInputSubmit
+              disabled={!input}
+              status={status}
+            />
+          </PromptInputFooter>
+        </PromptInput>
       </div>
     </div>
-  )
+  );
 }
 
-export default App
+export default App;
