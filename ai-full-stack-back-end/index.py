@@ -1,3 +1,12 @@
+"""
+Chat API using LangGraph StateGraph with Vercel AI SDK streaming.
+
+This demonstrates:
+- StateGraph multi-node architecture
+- Streaming adapter layer for Vercel AI SDK protocol
+- Clean separation between graph logic and API layer
+"""
+
 import os
 from typing import List
 from pydantic import BaseModel
@@ -5,26 +14,19 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from langchain_openai import ChatOpenAI
-from langgraph.prebuilt import create_react_agent
+
 from utils.prompt import ClientMessage, convert_to_langchain_messages
 from utils.stream import patch_response_with_headers, stream_langgraph_events
-from utils.tools import AVAILABLE_TOOLS
+from app.agents.chat_graph import compiled_graph
 
 
 load_dotenv(".env.local")
 
-app = FastAPI()
-
-# Initialize LangChain model and LangGraph agent at startup
-llm = ChatOpenAI(
-    model="gpt-4o",
-    api_key=os.getenv("OPENAI_API_KEY"),
-    streaming=True,
-    temperature=0,
+app = FastAPI(
+    title="Chat with StateGraph",
+    description="Simple chat using LangGraph StateGraph architecture",
+    version="2.0.0"
 )
-
-agent = create_react_agent(llm, AVAILABLE_TOOLS)
 
 # Configure CORS
 app.add_middleware(
@@ -45,14 +47,42 @@ class Request(BaseModel):
 
 @app.post("/api/chat")
 async def handle_chat_data(request: Request, protocol: str = Query('data')):
-    messages = request.messages
-    langchain_messages = convert_to_langchain_messages(messages)
+    """
+    Chat endpoint using StateGraph.
 
-    # Create agent input
-    agent_input = {"messages": langchain_messages}
+    Demonstrates:
+    - StateGraph architecture (simple single-node pattern)
+    - Streaming via adapter layer (LangGraph events → SSE)
+    - Vercel AI SDK protocol compatibility
 
+    Args:
+        request: Chat request with message history
+        protocol: Vercel AI SDK protocol version (default: 'data')
+
+    Returns:
+        StreamingResponse with Server-Sent Events
+    """
+    # Convert Vercel AI SDK messages to LangChain format
+    langchain_messages = convert_to_langchain_messages(request.messages)
+
+    # Create graph input (stateless - no thread_id needed for now)
+    graph_input = {"messages": langchain_messages}
+
+    # Stream from StateGraph via adapter layer
     response = StreamingResponse(
-        stream_langgraph_events(agent, agent_input, protocol),
+        stream_langgraph_events(compiled_graph, graph_input, protocol),
         media_type="text/event-stream",
     )
+
     return patch_response_with_headers(response, protocol)
+
+
+@app.get("/")
+async def root():
+    return {
+        "message": "Chat API with StateGraph",
+        "version": "2.0.0",
+        "architecture": "LangGraph StateGraph",
+        "nodes": ["chat"],
+        "streaming": "enabled"
+    }
