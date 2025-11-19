@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 import os
 
 # Load environment variables
-load_dotenv(".env.local")
+load_dotenv(".env")
 
 app = FastAPI()
 
@@ -51,4 +51,4 @@ async def post_chat(data: MessageRequest):
         assistant_message = {"role": "assistant", "content": "Sorry, I encountered an error."}
         messages.append(assistant_message)
 
-    return {"messages": messages}
+    return {"message": assistant_message["content"]}

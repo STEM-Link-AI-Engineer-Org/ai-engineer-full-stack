@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { useState } from "react"
 
-const MessageInput = () => {
+const MessageInput = ({ handleAddMessage, handleSetMessages }) => {
 
     const [input, setInput] = useState("");
 
@@ -12,6 +12,8 @@ const MessageInput = () => {
     }
 
     const handleSubmit = async () => {
+        handleAddMessage({ role: "user", content: input });
+        setInput("");
         try {
             const response = await fetch("http://localhost:8000/api/chat", {
                 method: "POST",
@@ -21,8 +23,8 @@ const MessageInput = () => {
                 body: JSON.stringify({ message: input }),
             });
             const data = await response.json();
-            console.log("Response:", data);
-            setInput("");
+            console.log("Response:", data)
+            handleAddMessage({ role: "assistant", content: data.message });
         } catch (error) {
             console.error("Error submitting data:", error);
         }

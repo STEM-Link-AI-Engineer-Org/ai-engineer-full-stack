@@ -9,25 +9,21 @@ function App() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const response = await fetch("http://localhost:8000/api/chat", {
-          method: "GET",
-        });
-        const data = await response.json();
-        setMessages(data.messages);
-      } catch (error) {
-        console.error("Error fetching data:", error);
-        setIsError(true);
-        setError(error);  
-      } finally {
-        setIsLoading(false);
-      }
+    const fetchMessages = async () => {
+      const response = await fetch("http://localhost:8000/api/chat");
+      const data = await response.json();
+      setMessages(data.messages);
     }
-    fetchData();
-  }, []);
+    fetchMessages();
+  },[messages])
 
+  const handleAddMessage = (message) => {
+    setMessages([...messages, message]);
+  }
 
+  const handleSetMessages = (messages) => {
+    setMessages(messages);
+  }
 
   return (
     <div className="h-screen">
@@ -35,13 +31,18 @@ function App() {
         <h1 className="text-6xl font-bold">Hello, Manupa</h1>
         <div className="flex flex-col gap-y-4 h-96 overflow-y-scroll">
           {messages.map((message, index) => (
-            <div key={index} className="flex flex-col">
-              <p className="text-sm">{message.role}</p>
-              <p className="text-sm">{message.content}</p>
+            <div key={index} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+              <div className={`flex flex-col max-w-[70%] rounded-lg p-3 ${
+                message.role === 'user'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-muted'
+              }`}>
+                <p className="text-sm">{message.content}</p>
+              </div>
             </div>
           ))}
         </div>
-        <MessageInput />
+        <MessageInput messages={messages} handleSetMessages={handleSetMessages} handleAddMessage={handleAddMessage}/>
       </div>
     </div>
   )
