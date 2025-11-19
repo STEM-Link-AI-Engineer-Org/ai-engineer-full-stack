@@ -5,15 +5,26 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from openai import OpenAI
-from utils.prompt import ClientMessage, convert_to_openai_messages
-from utils.stream import patch_response_with_headers, stream_text
-from utils.tools import AVAILABLE_TOOLS, TOOL_DEFINITIONS
+from langchain_openai import ChatOpenAI
+from langgraph.prebuilt import create_react_agent
+from utils.prompt import ClientMessage, convert_to_langchain_messages
+from utils.stream import patch_response_with_headers, stream_langgraph_events
+from utils.tools import AVAILABLE_TOOLS
 
 
 load_dotenv(".env.local")
 
 app = FastAPI()
+
+# Initialize LangChain model and LangGraph agent at startup
+llm = ChatOpenAI(
+    model="gpt-4o",
+    api_key=os.getenv("OPENAI_API_KEY"),
+    streaming=True,
+    temperature=0,
+)
+
+agent = create_react_agent(llm, AVAILABLE_TOOLS)
 
 # Configure CORS
 app.add_middleware(
@@ -35,11 +46,13 @@ class Request(BaseModel):
 @app.post("/api/chat")
 async def handle_chat_data(request: Request, protocol: str = Query('data')):
     messages = request.messages
-    openai_messages = convert_to_openai_messages(messages)
+    langchain_messages = convert_to_langchain_messages(messages)
 
-    client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+    # Create agent input
+    agent_input = {"messages": langchain_messages}
+
     response = StreamingResponse(
-        stream_text(client, openai_messages, TOOL_DEFINITIONS, AVAILABLE_TOOLS, protocol),
+        stream_langgraph_events(agent, agent_input, protocol),
         media_type="text/event-stream",
     )
     return patch_response_with_headers(response, protocol)

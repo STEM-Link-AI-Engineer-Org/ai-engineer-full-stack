@@ -1,8 +1,8 @@
 import json
 from enum import Enum
-from typing import Any, List, Optional
+from typing import Any, List, Optional, Union
 
-from openai.types.chat.chat_completion_message_param import ChatCompletionMessageParam
+from langchain_core.messages import HumanMessage, AIMessage, ToolMessage
 from pydantic import BaseModel, ConfigDict
 
 from utils.attachment import ClientAttachment
@@ -45,8 +45,8 @@ class ClientMessage(BaseModel):
     toolInvocations: Optional[List[ToolInvocation]] = None
 
 
-def convert_to_openai_messages(messages: List[ClientMessage]) -> List[ChatCompletionMessageParam]:
-    openai_messages = []
+def convert_to_langchain_messages(messages: List[ClientMessage]) -> List[Union[HumanMessage, AIMessage, ToolMessage]]:
+    langchain_messages = []
 
     for message in messages:
         message_parts: List[dict] = []
@@ -107,11 +107,12 @@ def convert_to_openai_messages(messages: List[ClientMessage]) -> List[ChatComple
                             })
 
                         if part.state == 'output-available' and part.output is not None:
-                            tool_result_messages.append({
-                                "role": "tool",
-                                "tool_call_id": tool_call_id,
-                                "content": json.dumps(part.output),
-                            })
+                            tool_result_messages.append(
+                                ToolMessage(
+                                    content=json.dumps(part.output),
+                                    tool_call_id=tool_call_id
+                                )
+                            )
 
         elif message.content is not None:
             message_parts.append({
@@ -150,31 +151,45 @@ def convert_to_openai_messages(messages: List[ClientMessage]) -> List[ChatComple
             if len(message_parts) == 1 and message_parts[0]['type'] == 'text':
                 content_payload = message_parts[0]['text']
             else:
-                content_payload = message_parts
+                # For multi-part messages, convert to string representation
+                content_payload = json.dumps(message_parts)
         else:
-            # Ensure that we always provide some content for OpenAI
+            # Ensure that we always provide some content
             content_payload = ""
 
-        openai_message: ChatCompletionMessageParam = {
-            "role": message.role,
-            "content": content_payload,
-        }
+        # Create LangChain message based on role
+        if message.role == "user":
+            langchain_message = HumanMessage(content=content_payload)
+        elif message.role == "assistant":
+            if tool_calls:
+                # Convert tool calls to LangChain format
+                lc_tool_calls = []
+                for tc in tool_calls:
+                    lc_tool_calls.append({
+                        "id": tc["id"],
+                        "name": tc["function"]["name"],
+                        "args": json.loads(tc["function"]["arguments"]) if isinstance(tc["function"]["arguments"], str) else tc["function"]["arguments"]
+                    })
+                langchain_message = AIMessage(content=content_payload, tool_calls=lc_tool_calls)
+            else:
+                langchain_message = AIMessage(content=content_payload)
+        else:
+            # Default to HumanMessage for other roles
+            langchain_message = HumanMessage(content=content_payload)
 
-        if tool_calls:
-            openai_message["tool_calls"] = tool_calls
+        langchain_messages.append(langchain_message)
 
-        openai_messages.append(openai_message)
-
-        if(message.toolInvocations):
+        # Add tool invocation results as ToolMessages
+        if message.toolInvocations:
             for toolInvocation in message.toolInvocations:
-                tool_message = {
-                    "role": "tool",
-                    "tool_call_id": toolInvocation.toolCallId,
-                    "content": json.dumps(toolInvocation.result),
-                }
+                if toolInvocation.state == ToolInvocationState.RESULT:
+                    tool_message = ToolMessage(
+                        content=json.dumps(toolInvocation.result),
+                        tool_call_id=toolInvocation.toolCallId
+                    )
+                    langchain_messages.append(tool_message)
 
-                openai_messages.append(tool_message)
+        # Add tool result messages from parts
+        langchain_messages.extend(tool_result_messages)
 
-        openai_messages.extend(tool_result_messages)
-
-    return openai_messages
+    return langchain_messages
