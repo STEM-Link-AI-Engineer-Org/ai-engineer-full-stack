@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useChat } from '@ai-sdk/react';
-import { CopyIcon, GlobeIcon, RefreshCcwIcon } from 'lucide-react';
 import {
   Conversation,
   ConversationContent,
@@ -10,83 +9,31 @@ import {
   Message,
   MessageContent,
   MessageResponse,
-  MessageActions,
-  MessageAction,
 } from '@/components/ai-elements/message';
 import {
   PromptInput,
-  PromptInputActionAddAttachments,
-  PromptInputActionMenu,
-  PromptInputActionMenuContent,
-  PromptInputActionMenuTrigger,
-  PromptInputAttachment,
-  PromptInputAttachments,
   PromptInputBody,
-  PromptInputButton,
-  PromptInputHeader,
-  PromptInputSelect,
-  PromptInputSelectContent,
-  PromptInputSelectItem,
-  PromptInputSelectTrigger,
-  PromptInputSelectValue,
   PromptInputSubmit,
   PromptInputTextarea,
   PromptInputFooter,
-  PromptInputTools,
 } from '@/components/ai-elements/prompt-input';
-import {
-  Source,
-  Sources,
-  SourcesContent,
-  SourcesTrigger,
-} from '@/components/ai-elements/sources';
-import {
-  Reasoning,
-  ReasoningContent,
-  ReasoningTrigger,
-} from '@/components/ai-elements/reasoning';
 import { Loader } from '@/components/ai-elements/loader';
-
-const models = [
-  {
-    name: 'GPT-4o',
-    value: 'openai/gpt-4o',
-  },
-  {
-    name: 'Deepseek R1',
-    value: 'deepseek/deepseek-r1',
-  },
-];
 
 function App() {
   const [input, setInput] = useState('');
-  const [model, setModel] = useState(models[0].value);
-  const [webSearch, setWebSearch] = useState(false);
 
-  const { messages, sendMessage, status, regenerate } = useChat({
+  const { messages, sendMessage, status } = useChat({
     api: '/api/chat',
   });
 
   const handleSubmit = (message) => {
-    const hasText = Boolean(message.text);
-    const hasAttachments = Boolean(message.files?.length);
-
-    if (!(hasText || hasAttachments)) {
+    if (!message.text || !message.text.trim()) {
       return;
     }
 
-    sendMessage(
-      {
-        text: message.text || 'Sent with attachments',
-        files: message.files
-      },
-      {
-        body: {
-          model: model,
-          webSearch: webSearch,
-        },
-      },
-    );
+    sendMessage({
+      text: message.text.trim()
+    });
 
     setInput('');
   };
@@ -99,83 +46,20 @@ function App() {
           <ConversationContent>
             {messages.map((message) => (
               <div key={message.id}>
-                {/* Sources Display */}
-                {message.role === 'assistant' &&
-                 message.parts.filter((part) => part.type === 'source-url').length > 0 && (
-                  <Sources>
-                    <SourcesTrigger
-                      count={
-                        message.parts.filter(
-                          (part) => part.type === 'source-url',
-                        ).length
-                      }
-                    />
-                    {message.parts
-                      .filter((part) => part.type === 'source-url')
-                      .map((part, i) => (
-                        <SourcesContent key={`${message.id}-source-${i}`}>
-                          <Source
-                            href={part.url}
-                            title={part.url}
-                          />
-                        </SourcesContent>
-                      ))}
-                  </Sources>
-                )}
-
-                {/* Message Parts */}
+                {/* Message Parts - Text Only */}
                 {message.parts.map((part, i) => {
-                  switch (part.type) {
-                    case 'text':
-                      return (
-                        <Message key={`${message.id}-${i}`} from={message.role}>
-                          <MessageContent>
-                            <MessageResponse>
-                              {part.text}
-                            </MessageResponse>
-                          </MessageContent>
-
-                          {/* Message Actions for Assistant */}
-                          {message.role === 'assistant' && (
-                            <MessageActions>
-                              <MessageAction
-                                onClick={() => regenerate()}
-                                label="Retry"
-                              >
-                                <RefreshCcwIcon className="size-3" />
-                              </MessageAction>
-                              <MessageAction
-                                onClick={() =>
-                                  navigator.clipboard.writeText(part.text)
-                                }
-                                label="Copy"
-                              >
-                                <CopyIcon className="size-3" />
-                              </MessageAction>
-                            </MessageActions>
-                          )}
-                        </Message>
-                      );
-
-                    case 'reasoning':
-                      return (
-                        <Reasoning
-                          key={`${message.id}-reasoning-${i}`}
-                          className="w-full"
-                          isStreaming={
-                            status === 'streaming' &&
-                            i === message.parts.length - 1 &&
-                            message.id === messages.at(-1)?.id
-                          }
-                        >
-                          <ReasoningTrigger />
-                          <ReasoningContent>{part.text}</ReasoningContent>
-                        </Reasoning>
-                      );
-
-                    default:
-                      return null;
+                  if (part.type === 'text') {
+                    return (
+                      <Message key={`${message.id}-${i}`} from={message.role}>
+                        <MessageContent>
+                          <MessageResponse>
+                            {part.text}
+                          </MessageResponse>
+                        </MessageContent>
+                      </Message>
+                    );
                   }
+                  return null;
                 })}
               </div>
             ))}
@@ -189,19 +73,7 @@ function App() {
         </Conversation>
 
         {/* Input Area */}
-        <PromptInput
-          onSubmit={handleSubmit}
-          className="mt-4"
-          globalDrop
-          multiple
-        >
-          {/* Attachment Preview Area */}
-          <PromptInputHeader>
-            <PromptInputAttachments>
-              {(attachment) => <PromptInputAttachment data={attachment} />}
-            </PromptInputAttachments>
-          </PromptInputHeader>
-
+        <PromptInput onSubmit={handleSubmit} className="mt-4">
           {/* Textarea */}
           <PromptInputBody>
             <PromptInputTextarea
@@ -211,47 +83,10 @@ function App() {
             />
           </PromptInputBody>
 
-          {/* Footer with Tools */}
+          {/* Footer with Submit Button */}
           <PromptInputFooter>
-            <PromptInputTools>
-              {/* Add Attachments Menu */}
-              <PromptInputActionMenu>
-                <PromptInputActionMenuTrigger />
-                <PromptInputActionMenuContent>
-                  <PromptInputActionAddAttachments />
-                </PromptInputActionMenuContent>
-              </PromptInputActionMenu>
-
-              {/* Web Search Toggle */}
-              <PromptInputButton
-                variant={webSearch ? 'default' : 'ghost'}
-                onClick={() => setWebSearch(!webSearch)}
-              >
-                <GlobeIcon size={16} />
-                <span>Search</span>
-              </PromptInputButton>
-
-              {/* Model Selector */}
-              <PromptInputSelect
-                onValueChange={(value) => setModel(value)}
-                value={model}
-              >
-                <PromptInputSelectTrigger>
-                  <PromptInputSelectValue />
-                </PromptInputSelectTrigger>
-                <PromptInputSelectContent>
-                  {models.map((model) => (
-                    <PromptInputSelectItem key={model.value} value={model.value}>
-                      {model.name}
-                    </PromptInputSelectItem>
-                  ))}
-                </PromptInputSelectContent>
-              </PromptInputSelect>
-            </PromptInputTools>
-
-            {/* Submit Button */}
             <PromptInputSubmit
-              disabled={!input && !status}
+              disabled={!input}
               status={status}
             />
           </PromptInputFooter>
