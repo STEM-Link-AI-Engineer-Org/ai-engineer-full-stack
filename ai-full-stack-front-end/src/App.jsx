@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useChat } from '@ai-sdk/react';
+import { DefaultChatTransport } from 'ai';
 import {
   Conversation,
   ConversationContent,
@@ -23,7 +24,9 @@ function App() {
   const [input, setInput] = useState('');
 
   const { messages, sendMessage, status } = useChat({
-    api: '/api/chat',
+    transport: new DefaultChatTransport({
+      api: 'http://localhost:8000/api/chat',
+    }),
   });
 
   const handleSubmit = (message) => {
