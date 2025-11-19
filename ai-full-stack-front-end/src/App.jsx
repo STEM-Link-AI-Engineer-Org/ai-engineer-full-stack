@@ -8,9 +8,6 @@ function App() {
   const [isError, setIsError] = useState(false);
   const [error, setError] = useState(null);
 
-  console.log(messages);
-
-
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -22,7 +19,7 @@ function App() {
       } catch (error) {
         console.error("Error fetching data:", error);
         setIsError(true);
-        setError(error);
+        setError(error);  
       } finally {
         setIsLoading(false);
       }
@@ -36,6 +33,14 @@ function App() {
     <div className="h-screen">
       <div className="py-40 px-20">
         <h1 className="text-6xl font-bold">Hello, Manupa</h1>
+        <div className="flex flex-col gap-y-4 h-96 overflow-y-scroll">
+          {messages.map((message, index) => (
+            <div key={index} className="flex flex-col">
+              <p className="text-sm">{message.role}</p>
+              <p className="text-sm">{message.content}</p>
+            </div>
+          ))}
+        </div>
         <MessageInput />
       </div>
     </div>

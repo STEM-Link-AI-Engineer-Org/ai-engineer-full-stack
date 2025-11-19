@@ -1,8 +1,21 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from langchain_openai import ChatOpenAI
+from dotenv import load_dotenv
+import os
+
+# Load environment variables
+load_dotenv(".env.local")
 
 app = FastAPI()
+
+# Initialize OpenAI via LangChain
+llm = ChatOpenAI(
+    model="gpt-3.5-turbo",
+    temperature=0.7,
+    api_key=os.getenv("OPENAI_API_KEY")
+)
 
 class MessageRequest(BaseModel):
     message: str
@@ -24,5 +37,18 @@ async def get_chat():
 
 @app.post("/api/chat")
 async def post_chat(data: MessageRequest):
-    messages.append(data.message)
+    # Add user message to history
+    user_message = {"role": "user", "content": data.message}
+    messages.append(user_message)
+
+    # Generate assistant response using LangChain + OpenAI
+    try:
+        response = llm.invoke(data.message)
+        assistant_message = {"role": "assistant", "content": response.content}
+        messages.append(assistant_message)
+    except Exception as e:
+        print(f"Error calling OpenAI: {e}")
+        assistant_message = {"role": "assistant", "content": "Sorry, I encountered an error."}
+        messages.append(assistant_message)
+
     return {"messages": messages}
