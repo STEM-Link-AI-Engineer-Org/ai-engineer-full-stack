@@ -58,11 +58,11 @@ export const TravelRequirements = ({ requirements }) => {
             <div className="grid grid-cols-2 gap-3 ml-6 text-sm">
               <div>
                 <span className="text-muted-foreground">From:</span>
-                <p className="font-medium">{trip.origin}</p>
+                <p className="font-medium">{trip.origin?.city} ({trip.origin?.airport_iata})</p>
               </div>
               <div>
                 <span className="text-muted-foreground">To:</span>
-                <p className="font-medium">{trip.destination}</p>
+                <p className="font-medium">{trip.destination?.city} ({trip.destination?.airport_iata})</p>
               </div>
               <div>
                 <span className="text-muted-foreground">Departure:</span>
