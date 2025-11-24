@@ -2,11 +2,11 @@ import { useState, useCallback } from 'react';
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import { nanoid } from 'nanoid';
-import {
-  Conversation,
-  ConversationContent,
-  ConversationScrollButton,
-} from '@/components/ai-elements/conversation';
+  import {
+    Conversation,
+    ConversationContent,
+    ConversationScrollButton,
+  } from '@/components/ai-elements/conversation';
 import {
   Message,
   MessageContent,
